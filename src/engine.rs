@@ -224,6 +224,9 @@ pub struct FirstError {
     pub offset: u64,
     pub expected: u64,
     pub found: u64,
+    /// True when the sector could not be read, so expected/found hold no samples.
+    #[serde(default)]
+    pub unreadable: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -298,7 +301,7 @@ impl Tally {
         };
         if self.first_error.is_none() {
             let (e, f) = first.unwrap_or((0, 0));
-            self.first_error = Some(FirstError { offset: off, expected: e, found: f });
+            self.first_error = Some(FirstError { offset: off, expected: e, found: f, unreadable: false });
         }
         self.bad(off, s, kind);
     }
@@ -306,7 +309,7 @@ impl Tally {
     pub fn add_unreadable(&mut self, off: u64, len: u64) {
         self.unreadable += len / SECTOR as u64;
         if self.first_error.is_none() {
-            self.first_error = Some(FirstError { offset: off, expected: 0, found: 0 });
+            self.first_error = Some(FirstError { offset: off, expected: 0, found: 0, unreadable: true });
         }
         self.bad(off, len, "unreadable");
     }

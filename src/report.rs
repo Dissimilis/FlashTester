@@ -321,7 +321,11 @@ impl Report {
                     t.changed, t.corrupted, t.aliased, t.stale, t.unreadable
                 );
                 if let Some(f) = &t.first_error {
-                    let _ = writeln!(s, "  First error at offset 0x{:x} ({}): expected 0x{:016x}, found 0x{:016x}", f.offset, size(f.offset), f.expected, f.found);
+                    if f.unreadable {
+                        let _ = writeln!(s, "  First error at offset 0x{:x} ({}): unreadable or missing, no value returned", f.offset, size(f.offset));
+                    } else {
+                        let _ = writeln!(s, "  First error at offset 0x{:x} ({}): expected 0x{:016x}, found 0x{:016x}", f.offset, size(f.offset), f.expected, f.found);
+                    }
                 }
             }
             for r in v.stats.slow_regions().iter().take(5) {
@@ -650,7 +654,11 @@ impl Report {
             }
             b.push_str("</table>");
             if let Some(f) = &t.first_error {
-                let _ = write!(b, "<p>First error at offset <code>0x{:x}</code> ({}): expected <code>0x{:016x}</code>, found <code>0x{:016x}</code></p>", f.offset, size(f.offset), f.expected, f.found);
+                if f.unreadable {
+                    let _ = write!(b, "<p>First error at offset <code>0x{:x}</code> ({}): unreadable or missing, no value returned</p>", f.offset, size(f.offset));
+                } else {
+                    let _ = write!(b, "<p>First error at offset <code>0x{:x}</code> ({}): expected <code>0x{:016x}</code>, found <code>0x{:016x}</code></p>", f.offset, size(f.offset), f.expected, f.found);
+                }
             }
             if !t.bad_ranges.is_empty() {
                 b.push_str("<details><summary>Bad ranges</summary><table><tr><th>Start</th><th>End</th><th>Kind</th></tr>");

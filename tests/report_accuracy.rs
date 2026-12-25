@@ -1,5 +1,6 @@
 use flashtester::{
     engine::{BadRange, Event, IoStats, Stop, Tally, VerifyResult},
+    pattern::Class,
     perf::{IopsResult, IopsRow},
     probe::{Finding, ProbeResult},
     report::{Report, Status, Target},
@@ -200,4 +201,42 @@ fn hidden_serials_cover_quick_diagnostics() {
             assert!(!out.contains(secret), "{secret} left in output");
         }
     }
+}
+
+#[test]
+fn unreadable_sector_does_not_print_a_zero_word_pair() {
+    let mut report = Report::new("verify", Target::default());
+    report.tested = 8192;
+    let mut tally = Tally::default();
+    tally.add(0, Class::Ok, None);
+    tally.add_unreadable(4096, 4096);
+    let mut stats = IoStats::default();
+    stats.bytes = 4096;
+    report.verify.push(VerifyResult { stats, tally, stop: Stop::Done, events: vec![] });
+    let text = report.text();
+    assert!(text.contains("First error at offset 0x1000 (4.1 KB): unreadable or missing, no value returned"), "{text}");
+    assert!(!text.contains("expected 0x0000000000000000"), "{text}");
+    let html = report.html();
+    assert!(html.contains("First error at offset <code>0x1000</code> (4.1 KB): unreadable or missing, no value returned"), "{html}");
+    assert!(!html.contains("expected <code>0x0000000000000000</code>"), "{html}");
+    let json = serde_json::to_string(&report).unwrap();
+    assert!(json.contains("\"unreadable\":true"), "{json}");
+    let back: Report = serde_json::from_str(&json).unwrap();
+    let f = back.verify[0].tally.first_error.as_ref().unwrap();
+    assert_eq!(f.offset, 4096);
+}
+
+#[test]
+fn observed_word_mismatch_still_prints_both_words() {
+    let mut report = Report::new("verify", Target::default());
+    report.tested = 4096;
+    let mut tally = Tally::default();
+    tally.add(0, Class::Corrupted, Some((0x1000, 0xdeadbeef)));
+    let mut stats = IoStats::default();
+    stats.bytes = 4096;
+    report.verify.push(VerifyResult { stats, tally, stop: Stop::Done, events: vec![] });
+    assert!(report.text().contains("expected 0x0000000000001000, found 0x00000000deadbeef"));
+    assert!(report.html().contains("expected <code>0x0000000000001000</code>, found <code>0x00000000deadbeef</code>"));
+    let json = serde_json::to_string(&report).unwrap();
+    assert!(json.contains("\"unreadable\":false"), "{json}");
 }
